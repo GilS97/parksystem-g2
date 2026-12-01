@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Indispensable pour que la page s'adapte a l'ecran d'un smartphone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem Groupe G2</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>ParkSystem <span id="groupe"></span></h1>
+    <div class="entete-droite">
+      <p id="connexion" class="pastille hors-ligne">Déconnecté</p>
+      <a href="parametres.html" class="lien-entete"> Paramètres</a>
+    </div>
+  </header>
+
+  <main class="une-colonne">
+
+    <!-- Retour d'etat : ce que l'ESP32 publie sur STATE -->
+    <section class="carte">
+      <h2>État de la barrière</h2>
+      <p id="etat" class="etat inconnu">INCONNU</p>
+      <p id="etat-heure" class="discret">Aucun état reçu pour l'instant</p>
+    </section>
+
+    <!-- Les deux commandes et l'accuse de reception de la derniere -->
+    <section class="carte">
+      <h2>Commande</h2>
+      <div class="boutons">
+        <button id="ouvrir" class="principal" disabled>Ouvrir</button>
+        <button id="fermer" disabled>Fermer</button>
+      </div>
+
+      <h3>Accusé de réception</h3>
+      <p id="ack" class="ack">Aucune commande envoyée</p>
+    </section>
+
+    <!-- Rappel des reglages en cours, avec l'acces a la page Parametres -->
+    <section class="carte">
+      <h2>Paramètres du broker</h2>
+      <p class="discret">Broker : <strong id="info-broker"></strong></p>
+      <p class="discret">Topics : <strong id="info-topics"></strong></p>
+      <a href="parametres.html" class="bouton-lien">Modifier les paramètres</a>
+    </section>
+
+  </main>
+
+  <script src="mqtt.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

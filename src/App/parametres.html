@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem / Paramètres</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>ParkSystem / Paramètres</h1>
+    <a href="index.html" class="lien-entete">Retour</a>
+  </header>
+
+  <main class="une-colonne">
+    <form id="formulaire" class="carte" novalidate>
+
+      <h2>Broker MQTT</h2>
+
+      <label for="hote">Adresse du broker</label>
+      <input id="hote" type="text" placeholder="broker.hivemq.com ou 192.168.1.10" autocomplete="off">
+
+      <div class="deux-champs">
+        <div>
+          <label for="port">Port WebSocket</label>
+          <input id="port" type="number" min="1" max="65535">
+        </div>
+        <div>
+          <label for="chemin">Chemin</label>
+          <input id="chemin" type="text" placeholder="/mqtt" autocomplete="off">
+        </div>
+      </div>
+
+      <label class="case">
+        <input id="securise" type="checkbox">
+        Connexion chiffrée (WSS)
+      </label>
+
+      <p class="discret">Adresse utilisée : <strong id="apercu"></strong></p>
+
+      <h2>Compte MQTT</h2>
+      <p class="discret">Laisser vide si le broker n'a pas de comptes.</p>
+
+      <label for="identifiant">Identifiant</label>
+      <input id="identifiant" type="text" autocomplete="username">
+
+      <label for="motDePasse">Mot de passe</label>
+      <input id="motDePasse" type="password" autocomplete="current-password">
+      <p class="discret">Le mot de passe n'est gardé que jusqu'à la fermeture de l'onglet.</p>
+
+      <h2>Barrière</h2>
+
+      <div class="deux-champs">
+        <div>
+          <label for="groupe">Groupe</label>
+          <input id="groupe" type="text" placeholder="G2" autocomplete="off">
+        </div>
+        <div>
+          <label for="userId">Identifiant utilisateur</label>
+          <input id="userId" type="text" placeholder="u17" autocomplete="off">
+        </div>
+      </div>
+      <p class="discret">Topics utilisés : <strong id="apercu-topics"></strong></p>
+
+      <!-- Zone ou s'affichent les erreurs de saisie et le resultat du test -->
+      <p id="message" class="message" role="status"></p>
+
+      <div class="boutons">
+        <button type="submit" class="principal">Enregistrer</button>
+        <button type="button" id="tester">Tester la connexion</button>
+        <button type="button" id="defaut">Valeurs par défaut</button>
+      </div>
+
+    </form>
+  </main>
+
+  <script src="mqtt.min.js"></script>
+  <script src="config.js"></script>
+  <script src="parametres.js"></script>
+</body>
+</html>
