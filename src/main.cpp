@@ -46,6 +46,17 @@ void envoyerAck(String requestId, String statut, String raison) {
   Serial.println(texte);
 }
 
+bool presenceVoitureIn() {
+  Serial.print("Lecture IR entree : ");
+  Serial.println(digitalRead(PIN_IR_ENTREE));
+  return digitalRead(PIN_IR_ENTREE) == 0;
+}
+bool presenceVoitureOut() {
+  Serial.print("Lecture IR sortie : ");
+  Serial.println(digitalRead(PIN_IR_SORTIE));
+  return digitalRead(PIN_IR_SORTIE) == 0;
+}
+
 // Envoie l'etat de la barriere.
 // On remet le request_id pour savoir quelle commande a donne cet etat.
 void envoyerEtat(String requestId) {
@@ -120,17 +131,18 @@ void reception(char* topic, byte* payload, unsigned int length) {
   envoyerAck(requestId, "OK", "COMMANDE_ACCEPTEE");
 
   // LIRE_ETAT ne bouge rien : on renvoie juste l'etat actuel
-  if (action == "OUVRIR" && digitalRead(PIN_IR_ENTREE)== 0 ) {
+  if (action == "OUVRIR" && presenceVoitureIn() ) {
     ouvrirBarriere();
+    
   } 
-  else if (action == "OUVRIR" && digitalRead(PIN_IR_ENTREE)==1) {
+  else if (action == "OUVRIR" && !presenceVoitureIn()) {
     envoyerAck(requestId,"REFUS", "VOITURE_ABSENTE");
   }
-  else if (action == "FERMER" && (digitalRead(PIN_IR_ENTREE) == 0 || digitalRead(PIN_IR_SORTIE) == 0))
+  else if (action == "FERMER" && (presenceVoitureIn() || presenceVoitureOut()))
   {
-    envoyerAck(requestId, "REFUS", "PRESENCE_DE_VOITURE");
+    envoyerAck(requestId, "REFUS", "ATTENTE_PASSAGE");
   }
-  else if (action == "FERMER" && digitalRead(PIN_IR_SORTIE) == 1 && digitalRead(PIN_IR_ENTREE) == 1) {
+  else if (action == "FERMER" && !presenceVoitureOut() && !presenceVoitureIn()) {
     fermerBarriere();
   }
 
