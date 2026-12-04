@@ -13,11 +13,27 @@ const elAck       = document.getElementById("ack");
 const btnOuvrir   = document.getElementById("ouvrir");
 const btnFermer   = document.getElementById("fermer");
 
-document.getElementById("groupe").textContent = " " + CONFIG.groupe;
+document.getElementById("groupe").textContent = "— " + CONFIG.groupe;
 
 // Rappel des reglages en bas de page, pour voir tout de suite sur quel broker on est
 document.getElementById("info-broker").textContent = urlBroker(CONFIG);
-document.getElementById("info-topics").textContent = BASE + "/CMD, /ACK, /STATE";
+document.getElementById("info-topics").textContent = BASE + "/CMD, /ACK, /STATE, /SENSORS";
+
+// Elements du schema de la voie
+const elSchema        = document.getElementById("schema");
+const elBras          = document.getElementById("bras");
+const elVoiture       = document.getElementById("voiture");
+const elCapteurEntree = document.getElementById("capteur-entree");
+const elCapteurSortie = document.getElementById("capteur-sortie");
+const elTexteEntree   = document.getElementById("texte-entree");
+const elTexteSortie   = document.getElementById("texte-sortie");
+const elSituation     = document.getElementById("situation");
+const elPassage       = document.getElementById("passage");
+
+// Ce qu'on sait de la voie. null = pas encore recu
+let etatBarriere = "INCONNU";
+let voitureEntree = null;
+let voitureSortie = null;
 
 let requestIdEnAttente = "";   // request_id de la commande dont on attend l'ACK
 let minuterieAck = null;
@@ -51,6 +67,7 @@ client.on("connect", () => {
   elConnexion.className = "pastille en-ligne";
   client.subscribe(BASE + "/STATE");
   client.subscribe(BASE + "/ACK");
+  client.subscribe(BASE + "/SENSORS");
   majBoutons();
 });
 
@@ -63,8 +80,9 @@ client.on("close", () => {
   elConnexion.textContent = "Déconnecté";
   elConnexion.className = "pastille hors-ligne";
 
-  // Sans connexion, l'etat affiche n'est plus garanti
+  // Sans connexion, l'etat affiche et le schema ne sont plus garantis
   elEtat.classList.add("non-confirme");
+  elSchema.classList.add("non-confirme");
 
   if (requestIdEnAttente !== "") {
     clearTimeout(minuterieAck);
@@ -89,6 +107,8 @@ client.on("message", (topic, data) => {
     recevoirAck(msg);
   } else if (topic === BASE + "/STATE") {
     recevoirEtat(msg);
+  } else if (topic === BASE + "/SENSORS") {
+    recevoirCapteurs(msg);
   }
 });
 
@@ -125,6 +145,94 @@ function recevoirEtat(msg) {
   elEtat.textContent = etat;
   elEtat.className = "etat " + classe;
   elEtatHeure.textContent = "Dernier état reçu à " + heure();
+
+  // Le schema suit l'etat de la barriere
+  etatBarriere = etat;
+  if (etat === "OUVERTE") {
+    elPassage.textContent = "";   // nouvelle ouverture : on efface l'ancien resultat
+  }
+  // Champ "passage" envoye par l'ESP32 quand la barriere se referme
+  if (etat === "FERMEE" && msg.passage === true) {
+    elPassage.textContent = "Dernier passage constaté à " + heure();
+  } else if (etat === "FERMEE" && msg.passage === false) {
+    elPassage.textContent = "Refermée sans passage à " + heure();
+  }
+  majSchema();
+}
+
+// SENSORS : {"ir_entree":true,"ir_sortie":false}   true = faisceau coupe = voiture presente
+function recevoirCapteurs(msg) {
+  // On n'accepte que true ou false ; toute autre valeur reste "inconnu" (null)
+  voitureEntree = (typeof msg.ir_entree === "boolean") ? msg.ir_entree : null;
+  voitureSortie = (typeof msg.ir_sortie === "boolean") ? msg.ir_sortie : null;
+  majSchema();
+}
+
+// ----- Schema de la voie -----
+
+// Met a jour le dessin d'un capteur : faisceau vert (libre), rouge (coupe) ou gris (inconnu)
+function dessinerCapteur(elCapteur, elTexte, presence) {
+  if (presence === true) {
+    elCapteur.setAttribute("class", "capteur coupe");
+    elTexte.textContent = "coupé";
+  } else if (presence === false) {
+    elCapteur.setAttribute("class", "capteur libre");
+    elTexte.textContent = "libre";
+  } else {
+    elCapteur.setAttribute("class", "capteur inconnu");
+    elTexte.textContent = "inconnu";
+  }
+}
+
+// Redessine tout le schema a partir des trois informations connues :
+// etat de la barriere, capteur d'entree, capteur de sortie
+function majSchema() {
+  elSchema.classList.remove("non-confirme");
+
+  // 1) La barriere
+  if (etatBarriere === "OUVERTE") {
+    elBras.setAttribute("class", "bras ouverte");
+  } else if (etatBarriere === "FERMEE") {
+    elBras.setAttribute("class", "bras");
+  } else {
+    elBras.setAttribute("class", "bras inconnue");
+  }
+
+  // 2) Les deux capteurs
+  dessinerCapteur(elCapteurEntree, elTexteEntree, voitureEntree);
+  dessinerCapteur(elCapteurSortie, elTexteSortie, voitureSortie);
+
+  // 3) La voiture et la phrase qui decrit la situation
+  if (voitureEntree === null || voitureSortie === null) {
+    elVoiture.setAttribute("class", "voiture cachee");
+    elSituation.textContent = "En attente des capteurs…";
+    return;
+  }
+
+  const ouverte = (etatBarriere === "OUVERTE");
+  let positionVoiture = 0;     // abscisse de la voiture sur le dessin, 0 = pas de voiture
+  let texte = "";
+
+  if (voitureEntree && voitureSortie) {
+    positionVoiture = 260;     // sous la barriere, entre les deux capteurs
+    texte = "Passage en cours";
+  } else if (voitureEntree) {
+    positionVoiture = 120;     // devant le capteur d'entree
+    texte = ouverte ? "Voiture à l'entrée, passage autorisé" : "Voiture en attente à l'entrée";
+  } else if (voitureSortie) {
+    positionVoiture = 400;     // devant le capteur de sortie
+    texte = "Voiture à la sortie";
+  } else {
+    texte = ouverte ? "Barrière ouverte, voie libre" : "Aucune voiture";
+  }
+
+  if (positionVoiture === 0) {
+    elVoiture.setAttribute("class", "voiture cachee");
+  } else {
+    elVoiture.setAttribute("class", "voiture");
+    elVoiture.style.transform = "translateX(" + positionVoiture + "px)";
+  }
+  elSituation.textContent = texte;
 }
 
 // ----- Envoi d'une commande -----

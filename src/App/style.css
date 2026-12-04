@@ -90,6 +90,59 @@ main {
 /* Etat recu avant une coupure : on le garde mais on montre qu'il n'est plus sur */
 .etat.non-confirme { opacity: 0.55; border: 2px dashed #5b6672; }
 
+/* ----- Schema de la voie (dessin SVG) ----- */
+.schema {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.schema.non-confirme {
+  opacity: 0.5;               /* connexion perdue : le dessin n'est plus garanti */
+}
+.route       { fill: #d5dae1; }
+.ligne-route { stroke: white; stroke-width: 3; stroke-dasharray: 16 12; }
+.texte-schema  { font-size: 13px; fill: #5b6672; }
+.texte-capteur { font-size: 13px; font-weight: bold; fill: #5b6672; }
+
+/* Capteurs : la couleur ET le style du trait changent, plus le mot ecrit dessous */
+.capteur .boitier  { fill: #2b3a4d; }
+.capteur .faisceau { stroke-width: 3; }
+.capteur.inconnu .faisceau { stroke: #9aa5b1; stroke-dasharray: 3 6; }
+.capteur.libre   .faisceau { stroke: #1f8f4e; stroke-dasharray: 8 5; }
+.capteur.coupe   .faisceau { stroke: #c0392b; stroke-width: 6; }
+.capteur.libre .texte-capteur { fill: #17693a; }
+.capteur.coupe .texte-capteur { fill: #c0392b; }
+
+/* Barriere : fermee = en travers de la route, ouverte = tournee le long de la route */
+.pied { fill: #2b3a4d; }
+.bras {
+  fill: #c0392b;
+  transform-origin: 260px 160px;        /* le pied de la barriere */
+  transition: transform 0.7s ease;
+}
+.bras.ouverte { transform: rotate(-90deg); fill: #1f8f4e; }
+.bras.inconnue { fill: #9aa5b1; }
+
+/* Voiture : elle glisse d'un capteur a l'autre */
+.voiture {
+  transition: transform 0.6s ease, opacity 0.3s;
+}
+.voiture.cachee { opacity: 0; }
+.carrosserie { fill: #1f6fb5; }
+.vitre       { fill: #cfe3f5; }
+
+.situation {
+  margin: 12px 0 0 0;
+  font-size: 17px;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* Les animations sont coupees pour les personnes qui le demandent dans leur systeme */
+@media (prefers-reduced-motion: reduce) {
+  .bras, .voiture { transition: none; }
+}
+
 /* ----- Boutons ----- */
 .boutons {
   display: grid;
