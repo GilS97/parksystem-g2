@@ -36,6 +36,8 @@ let voitureEntree = null;
 let voitureSortie = null;
 
 let requestIdEnAttente = "";   // request_id de la commande dont on attend l'ACK
+let demandeEnCours = false;    // vrai pendant qu'on attend la reponse du service des droits
+let acksRecents = {};          // derniers ACK recus, ranges par request_id
 let minuterieAck = null;
 let compteur = 0;              // sert a fabriquer des request_id differents
 
@@ -51,7 +53,11 @@ function afficherAck(texte, classe) {
 
 // Les boutons ne servent que si on est connecte et qu'on n'attend pas deja un ACK
 function majBoutons() {
-  const utilisable = client.connected && requestIdEnAttente === "";
+  let utilisable = client.connected && requestIdEnAttente === "" && !demandeEnCours;
+  // Quand la connexion est obligatoire, il faut aussi etre identifie (voir droits.js)
+  if (CONNEXION_OBLIGATOIRE && !estConnecte()) {
+    utilisable = false;
+  }
   btnOuvrir.disabled = !utilisable;
   btnFermer.disabled = !utilisable;
 }
@@ -114,8 +120,14 @@ client.on("message", (topic, data) => {
 
 // ACK : {"request_id":"...","status":"OK" ou "REFUS","reason":"..."}
 function recevoirAck(msg) {
+  // On garde les ACK recents : celui de notre demande peut arriver par MQTT
+  // avant meme que le service des droits nous ait donne son request_id.
+  if (typeof msg.request_id === "string") {
+    acksRecents[msg.request_id] = msg;
+  }
+
   // On ne s'occupe que de l'ACK de notre propre commande
-  if (msg.request_id !== requestIdEnAttente) {
+  if (requestIdEnAttente === "" || msg.request_id !== requestIdEnAttente) {
     return;
   }
 
@@ -237,12 +249,46 @@ function majSchema() {
 
 // ----- Envoi d'une commande -----
 
-// action vaut "OUVRIR" ou "FERMER"
-function commande(action) {
-  if (!client.connected || requestIdEnAttente !== "") {
+// Arme le delai d'attente de l'ACK de la barriere
+function attendreAck(requestId) {
+  requestIdEnAttente = requestId;
+  majBoutons();   // evite le double clic pendant l'attente
+
+  // L'ACK est peut-etre deja arrive pendant qu'on attendait le service
+  if (acksRecents[requestId]) {
+    recevoirAck(acksRecents[requestId]);
     return;
   }
 
+  // Si l'ESP32 ne repond pas, on le dit et on libere les boutons
+  minuterieAck = setTimeout(() => {
+    requestIdEnAttente = "";
+    afficherAck("Pas de réponse de la barrière", "refus");
+    majBoutons();
+  }, DELAI_ACK_MS);
+}
+
+// Utilisateur connecte : on passe par le service des droits, qui decide et signe
+async function commandeParService(action) {
+  demandeEnCours = true;
+  majBoutons();
+  afficherAck("Demande " + action + " envoyée au service des droits…", "attente");
+
+  const resultat = await envoyerDemande(action);   // fonction de droits.js
+  demandeEnCours = false;
+
+  if (!resultat.ok) {
+    afficherAck(resultat.texte, "refus");
+    majBoutons();
+    return;
+  }
+  afficherAck("Droit valide, commande envoyée, en attente de la barrière…", "attente");
+  attendreAck(resultat.requestId);
+}
+
+// Sans connexion : ancien fonctionnement, la page publie elle-meme sur MQTT.
+// L'ESP32 refusera ces commandes des qu'il exigera la signature.
+function commandeDirecte(action) {
   // Identifiant unique : l'heure en millisecondes + un compteur
   compteur = compteur + 1;
   const requestId = "req-" + Date.now() + "-" + compteur;
@@ -254,19 +300,25 @@ function commande(action) {
     issued_at: new Date().toISOString().slice(0, 19) + "Z"   // ex : 2026-11-27T12:49:07Z
   };
 
-  requestIdEnAttente = requestId;
-  majBoutons();   // evite le double clic pendant l'attente
   afficherAck("Commande " + action + " envoyée, en attente de la barrière…", "attente");
 
   // retain false : une commande ne doit jamais etre rejouee plus tard
   client.publish(BASE + "/CMD", JSON.stringify(message), { qos: 1, retain: false });
+  attendreAck(requestId);
+}
 
-  // Si l'ESP32 ne repond pas, on le dit et on libere les boutons
-  minuterieAck = setTimeout(() => {
-    requestIdEnAttente = "";
-    afficherAck("Pas de réponse de la barrière", "refus");
-    majBoutons();
-  }, DELAI_ACK_MS);
+// action vaut "OUVRIR" ou "FERMER"
+function commande(action) {
+  if (!client.connected || requestIdEnAttente !== "" || demandeEnCours) {
+    return;
+  }
+  if (estConnecte()) {
+    commandeParService(action);
+  } else if (CONNEXION_OBLIGATOIRE) {
+    afficherAck("Connectez-vous pour commander la barrière", "refus");
+  } else {
+    commandeDirecte(action);
+  }
 }
 
 btnOuvrir.addEventListener("click", () => commande("OUVRIR"));

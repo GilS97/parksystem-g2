@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Indispensable pour que la page s'adapte a l'ecran d'un smartphone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem G2 : Historique</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- En-tete commun a toutes les pages : titre, utilisateur, menu -->
+  <header>
+    <div class="bandeau">
+      <h1>ParkSystem <span id="nom-groupe"></span></h1>
+      <div class="zone-utilisateur">
+        <span id="nom-utilisateur"></span>
+        <a href="connexion.html" id="lien-connexion" class="lien-entete">Se connecter</a>
+        <button type="button" id="bouton-deconnexion" class="lien-entete" hidden>Se déconnecter</button>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="index.html">Barrière</a>
+      <a href="historique.html" class="actif" aria-current="page">Historique</a>
+      <a href="journal.html" id="lien-journal" hidden>Journal des droits</a>
+      <a href="parametres.html">Paramètres</a>
+    </nav>
+  </header>
+
+  <main class="large">
+
+    <!-- [BINOME] Historique MQTT (seance 7) : debut. Ne pas modifier sans prevenir le binome.
+         Le contenu et le script sont les siens ; seules les classes de style.css ont ete ajoutees. -->
+    <section class="carte" id="historique">
+      <h2>Historique MQTT (UTC)</h2>
+
+      <!-- Sélection de la période (dates en UTC, fin incluse) -->
+      <div class="deux-champs">
+        <label>Début <input type="date" id="debutHist"></label>
+        <label>Fin <input type="date" id="finHist"></label>
+      </div>
+
+      <!-- Deux modes : les 100 derniers, ou une période -->
+      <div class="boutons espace-haut">
+        <button onclick="chargerHist(false)">100 derniers</button>
+        <button onclick="chargerHist(true)">Rechercher</button>
+      </div>
+
+      <!-- Message d'information (nombre de lignes, erreurs) -->
+      <p id="infoHist" class="discret"></p>
+
+      <div class="defilement">
+        <table class="table-journal">
+          <thead>
+            <tr><th>Date UTC</th><th>Topic</th><th>Message</th></tr>
+          </thead>
+          <tbody id="corpsHist"></tbody>
+        </table>
+      </div>
+    </section>
+    <!-- [BINOME] Historique MQTT : fin -->
+
+  </main>
+
+  <script src="config.js"></script>
+  <script src="session.js"></script>
+
+  <!-- [BINOME] Script de l'historique, inchange -->
+  <script>
+  // Interroge l'API /api/messages et remplit le tableau.
+  // filtrer = false : 100 derniers ; true : période choisie.
+  async function chargerHist(filtrer) {
+    const debut = document.getElementById('debutHist').value;
+    const fin = document.getElementById('finHist').value;
+    const info = document.getElementById('infoHist');
+    const corps = document.getElementById('corpsHist');
+  
+    corps.replaceChildren();               // Vide le tableau
+  
+    // Contrôle côté navigateur (le serveur revérifie de toute façon)
+    if (filtrer && (!debut || !fin || debut > fin)) {
+      info.textContent = 'Sélectionner deux dates valides';
+      return;
+    }
+  
+    // Construction de l'URL, avec ou sans paramètres de dates
+    let url = '/api/messages';
+    if (filtrer) url += '?' + new URLSearchParams({debut, fin});
+  
+    try {
+      const rep = await fetch(url);
+      if (!rep.ok) throw new Error('Erreur HTTP ' + rep.status);
+      const lignes = await rep.json();
+  
+      // Une ligne de tableau par message
+      for (const m of lignes) {
+        const tr = corps.insertRow();
+        for (const v of [m.date_utc, m.topic, m.payload])
+          tr.insertCell().textContent = v;  // textContent : aucun HTML injecté
+      }
+  
+      info.textContent = lignes.length + ' message(s)' +
+        (filtrer && lignes.length === 5000 ? ' (limite atteinte)' : '');
+    } catch (e) {
+      info.textContent = e.message;
+    }
+  }
+  
+  chargerHist(false);   // Au chargement de la page : 100 derniers messages
+  </script>
+  <!-- [BINOME] fin du script -->
+</body>
+</html>

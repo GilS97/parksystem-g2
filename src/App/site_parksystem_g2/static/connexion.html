@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Indispensable pour que la page s'adapte a l'ecran d'un smartphone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem G2 : Connexion</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- En-tete commun a toutes les pages : titre, utilisateur, menu -->
+  <header>
+    <div class="bandeau">
+      <h1>ParkSystem <span id="nom-groupe"></span></h1>
+      <div class="zone-utilisateur">
+        <span id="nom-utilisateur"></span>
+        <a href="connexion.html" id="lien-connexion" class="lien-entete">Se connecter</a>
+        <button type="button" id="bouton-deconnexion" class="lien-entete" hidden>Se déconnecter</button>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="index.html">Barrière</a>
+      <a href="historique.html">Historique</a>
+      <a href="journal.html" id="lien-journal" hidden>Journal des droits</a>
+      <a href="parametres.html">Paramètres</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <section class="carte etroite">
+      <h2>Connexion</h2>
+
+      <form id="form-connexion">
+        <label for="champ-user">Identifiant</label>
+        <input id="champ-user" type="text" autocomplete="username">
+        <label for="champ-mdp">Mot de passe</label>
+        <input id="champ-mdp" type="password" autocomplete="current-password">
+        <div class="boutons espace-haut">
+          <button type="submit" class="principal">Se connecter</button>
+        </div>
+      </form>
+
+      <!-- Affiche a la place du formulaire quand on est deja connecte -->
+      <div id="bloc-connecte" hidden>
+        <p id="info-utilisateur"></p>
+        <a href="index.html" class="bouton-lien">Aller à la barrière</a>
+      </div>
+
+      <p id="message-connexion" class="message" role="status"></p>
+    </section>
+
+  </main>
+
+  <script src="config.js"></script>
+  <script src="session.js"></script>
+  <script src="connexion.js"></script>
+</body>
+</html>

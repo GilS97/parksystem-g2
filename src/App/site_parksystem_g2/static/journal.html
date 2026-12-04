@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Indispensable pour que la page s'adapte a l'ecran d'un smartphone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem G2 : Journal des droits</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- En-tete commun a toutes les pages : titre, utilisateur, menu -->
+  <header>
+    <div class="bandeau">
+      <h1>ParkSystem <span id="nom-groupe"></span></h1>
+      <div class="zone-utilisateur">
+        <span id="nom-utilisateur"></span>
+        <a href="connexion.html" id="lien-connexion" class="lien-entete">Se connecter</a>
+        <button type="button" id="bouton-deconnexion" class="lien-entete" hidden>Se déconnecter</button>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="index.html">Barrière</a>
+      <a href="historique.html">Historique</a>
+      <a href="journal.html" id="lien-journal" hidden class="actif" aria-current="page">Journal des droits</a>
+      <a href="parametres.html">Paramètres</a>
+    </nav>
+  </header>
+
+  <main class="large">
+
+    <section class="carte">
+      <h2>Journal des droits</h2>
+      <p class="discret">Qui a demandé quoi, la décision du service et ce que la barrière a fait. Heures en UTC.</p>
+      <p id="info-journal" class="message" role="status"></p>
+      <p><button type="button" id="charger-journal" class="petit" hidden>Actualiser</button></p>
+      <div class="defilement">
+        <table class="table-journal" id="table-journal" hidden>
+          <thead><tr><th>Date UTC</th><th>Qui</th><th>Action</th><th>Autorisée</th>
+            <th>Motif</th><th>Accusé</th><th>État final</th><th>Passage</th></tr></thead>
+          <tbody id="corps-journal"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="config.js"></script>
+  <script src="session.js"></script>
+  <script src="journal.js"></script>
+</body>
+</html>

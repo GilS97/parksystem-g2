@@ -1,0 +1,367 @@
+/* ParkSystem - feuille de style
+   On pense d'abord au telephone (une colonne), puis on elargit pour l'ordinateur. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, Arial, sans-serif;
+  font-size: 16px;
+  color: #1f2933;
+  background: #f2f4f7;
+}
+
+/* ----- En-tete commun : un bandeau (titre, utilisateur) puis le menu ----- */
+header {
+  background: #1f2933;
+  color: white;
+  position: sticky;           /* l'en-tete reste visible quand on fait defiler */
+  top: 0;
+  z-index: 10;
+}
+.bandeau {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 12px 16px 8px 16px;
+}
+.zone-utilisateur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.menu {
+  display: flex;
+  gap: 4px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 12px;
+  overflow-x: auto;           /* sur telephone, le menu defile s'il est trop large */
+}
+.menu a {
+  padding: 10px 12px;
+  color: #c5ccd6;
+  text-decoration: none;
+  font-weight: bold;
+  font-size: 15px;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+.menu a:hover { color: white; }
+.menu a.actif {
+  color: white;
+  border-bottom-color: #f0a500;   /* la page ou l'on se trouve est soulignee */
+}
+.menu a:focus-visible {
+  outline: 3px solid #f0a500;
+  outline-offset: -3px;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 17px;
+  margin: 0 0 12px 0;
+}
+
+h3 {
+  font-size: 15px;
+  margin: 20px 0 8px 0;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+/* Page plus large pour les tableaux (journal des droits, historique) */
+main.large {
+  max-width: 900px;
+}
+
+.carte {
+  min-width: 0;               /* un tableau large ne doit pas elargir la carte : il defile */
+  background: white;
+  border: 1px solid #d9dee5;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.discret {
+  color: #5b6672;
+  font-size: 14px;
+  margin: 8px 0 0 0;
+}
+
+/* ----- Pastille de connexion ----- */
+.pastille {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.pastille.en-ligne   { background: #1f8f4e; color: white; }
+.pastille.attente    { background: #d98a00; color: white; }
+.pastille.hors-ligne { background: #c0392b; color: white; }
+
+/* ----- Etat de la barriere, ecrit en gros ----- */
+.etat {
+  margin: 0;
+  padding: 18px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 28px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+.etat.ouverte  { background: #dff3e6; color: #17693a; }
+.etat.fermee   { background: #e3e9f1; color: #2b3a4d; }
+.etat.inconnu  { background: #eceff3; color: #5b6672; }
+/* Etat recu avant une coupure : on le garde mais on montre qu'il n'est plus sur */
+.etat.non-confirme { opacity: 0.55; border: 2px dashed #5b6672; }
+
+/* ----- Schema de la voie (dessin SVG) ----- */
+.schema {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.schema.non-confirme {
+  opacity: 0.5;               /* connexion perdue : le dessin n'est plus garanti */
+}
+.route       { fill: #d5dae1; }
+.ligne-route { stroke: white; stroke-width: 3; stroke-dasharray: 16 12; }
+.texte-schema  { font-size: 13px; fill: #5b6672; }
+.texte-capteur { font-size: 13px; font-weight: bold; fill: #5b6672; }
+
+/* Capteurs : la couleur ET le style du trait changent, plus le mot ecrit dessous */
+.capteur .boitier  { fill: #2b3a4d; }
+.capteur .faisceau { stroke-width: 3; }
+.capteur.inconnu .faisceau { stroke: #9aa5b1; stroke-dasharray: 3 6; }
+.capteur.libre   .faisceau { stroke: #1f8f4e; stroke-dasharray: 8 5; }
+.capteur.coupe   .faisceau { stroke: #c0392b; stroke-width: 6; }
+.capteur.libre .texte-capteur { fill: #17693a; }
+.capteur.coupe .texte-capteur { fill: #c0392b; }
+
+/* Barriere : fermee = en travers de la route, ouverte = tournee le long de la route */
+.pied { fill: #2b3a4d; }
+.bras {
+  fill: #c0392b;
+  transform-origin: 260px 160px;        /* le pied de la barriere */
+  transition: transform 0.7s ease;
+}
+.bras.ouverte { transform: rotate(-90deg); fill: #1f8f4e; }
+.bras.inconnue { fill: #9aa5b1; }
+
+/* Voiture : elle glisse d'un capteur a l'autre */
+.voiture {
+  transition: transform 0.6s ease, opacity 0.3s;
+}
+.voiture.cachee { opacity: 0; }
+.carrosserie { fill: #1f6fb5; }
+.vitre       { fill: #cfe3f5; }
+
+.situation {
+  margin: 12px 0 0 0;
+  font-size: 17px;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* Les animations sont coupees pour les personnes qui le demandent dans leur systeme */
+@media (prefers-reduced-motion: reduce) {
+  .bras, .voiture { transition: none; }
+}
+
+/* ----- Boutons ----- */
+.boutons {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+button {
+  min-height: 48px;          /* assez grand pour un doigt */
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: bold;
+  border: 1px solid #2b3a4d;
+  border-radius: 8px;
+  background: white;
+  color: #2b3a4d;
+  cursor: pointer;
+}
+button.principal {
+  background: #1f6fb5;
+  border-color: #1f6fb5;
+  color: white;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+button:focus-visible {
+  outline: 3px solid #f0a500;
+  outline-offset: 2px;
+}
+button.petit {
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+/* ----- Accuse de reception ----- */
+.ack {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  border-left: 6px solid #c5ccd6;
+  background: #f5f7fa;
+}
+.ack.ok      { border-left-color: #1f8f4e; background: #eaf6ee; }
+.ack.attente { border-left-color: #d98a00; background: #fdf5e2; }
+.ack.refus   { border-left-color: #c0392b; background: #fbe9e7; }
+
+/* Lien qui ressemble a un bouton, pour aller a la page Parametres */
+.bouton-lien {
+  display: block;
+  margin-top: 14px;
+  padding: 12px;
+  text-align: center;
+  font-weight: bold;
+  text-decoration: none;
+  color: #2b3a4d;
+  border: 1px solid #2b3a4d;
+  border-radius: 8px;
+}
+.bouton-lien:focus-visible {
+  outline: 3px solid #f0a500;
+  outline-offset: 2px;
+}
+/* Lien "Se connecter" et bouton "Se deconnecter" de l'en-tete : meme apparence */
+.lien-entete {
+  min-height: 0;
+  padding: 6px 12px;
+  color: white;
+  background: transparent;
+  border: 1px solid white;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: bold;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lien-entete:focus-visible {
+  outline: 3px solid #f0a500;
+  outline-offset: 2px;
+}
+
+/* ----- Formulaires (connexion, parametres) ----- */
+form h2 {
+  margin-top: 24px;
+}
+form h2:first-child {
+  margin-top: 0;
+}
+label {
+  display: block;
+  margin: 12px 0 4px 0;
+  font-size: 14px;
+  font-weight: bold;
+}
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="date"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 16px;            /* 16px evite le zoom automatique sur iPhone */
+  border: 1px solid #9aa5b1;
+  border-radius: 8px;
+}
+input:focus-visible {
+  outline: 3px solid #f0a500;
+  outline-offset: 1px;
+}
+.deux-champs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+label.case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  font-size: 16px;
+}
+label.case input {
+  width: 20px;
+  height: 20px;
+}
+.message {
+  min-height: 24px;
+  margin: 20px 0 12px 0;
+  padding: 0;
+  font-weight: bold;
+}
+.message.ok     { color: #17693a; }
+.message.erreur { color: #c0392b; }
+.message.info   { color: #5b6672; }
+
+/* ----- Journal des demandes (administrateur) ----- */
+.table-journal {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table-journal th,
+.table-journal td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #edf0f4;
+  text-align: left;
+  white-space: nowrap;        /* pas de mots coupes : le tableau defile si l'ecran est etroit */
+}
+.defilement {
+  overflow-x: auto;           /* sur telephone, le tableau defile au lieu de deborder */
+}
+
+/* ----- Petits elements de mise en page ----- */
+.liaison {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+.liaison .discret { margin: 0; overflow-wrap: anywhere; }
+.carte.etroite {
+  width: 100%;
+  max-width: 480px;
+  justify-self: center;
+}
+.espace-haut { margin-top: 14px; }
+[hidden] { display: none !important; }   /* un element cache le reste, meme s'il a un style */
+
+/* ----- Ecran large : boutons sur une ligne ----- */
+@media (min-width: 700px) {
+  .boutons {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}

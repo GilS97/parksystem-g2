@@ -7,6 +7,15 @@
 #include "secrets.h"
 #include <time.h>
 
+#include "mbedtls/md.h"
+
+
+
+// ----- Gestion des droits -----
+#define EXIGER_SIGNATURE 0     // 0 = toute commande bien formee est acceptee
+                               // 1 = seules les commandes signees par le service passent
+#define AGE_MAX_S 30           // une commande vielle de plus de 30 s est refusee
+
 
 #define PIN_IR_ENTREE 32
 #define PIN_IR_SORTIE 33
@@ -135,58 +144,7 @@ void fermerBarriere() {
 }
 
 
-// =====================================================================================
-//  GESTION DU PETIT TRAIN  (seance 5, partie 2)
-// =====================================================================================
 //
-//  Le probleme : un deuxieme vehicule profite de l'ouverture accordee au premier.
-//
-//  Les capteurs
-//    IR1 = capteur d'entree, DEVANT la barriere  -> presenceVoitureIn()
-//    IR2 = capteur de sortie, APRES la barriere  -> presenceVoitureOut()
-//
-//    IR1  IR2   Interpretation
-//     0    0    aucune presence : on decide avec la memoire du cycle
-//     1    0    vehicule en attente : ouverture possible sur ordre valide
-//     0    1    franchissement, zone aval occupee : fermeture interdite
-//     1    1    situation ambigue (deux vehicules, vehicule long ou defaut) :
-//               fermeture interdite, evenement signale
-//
-//  Les regles appliquees
-//    R1  Une autorisation = UN passage. On ouvre seulement si IR1 voit un vehicule,
-//        si la commande est valide, si aucun cycle n'est en cours et sans defaut.
-//    R2  Apres l'ouverture on memorise le cycle (cycleAutorise) et on attend que
-//        IR2 confirme le franchissement (passageIR2Vu).
-//    R3  On ferme seulement si IR2 a ete active PUIS libere, avec IR1 libre et IR2 libre.
-//        L'etat des deux capteurs a un instant donne ne suffit donc pas : il faut
-//        la memoire passageIR2Vu pour savoir si la voiture est deja passee ou non.
-//    R4  On ne ferme JAMAIS sur une presence, meme si on soupconne une fraude.
-//        Si un vehicule apparait pendant la fermeture, on rouvre.
-//    R5  Un faisceau coupe trop longtemps = capteur bloque -> DEFAUT, fermeture inhibee.
-//
-//  Comment on repere le petit train
-//    La voiture autorisee coupe IR1, puis le libere en avancant (ir1Liberee).
-//    Si IR1 est de nouveau coupe avant la fermeture, c'est un AUTRE vehicule :
-//    on publie l'evenement PASSAGE_SUPPLEMENTAIRE sur le topic STATUS.
-//    On ne peut pas l'arreter sans danger, donc on le signale et on le trace.
-//
-//  Les etats du cycle (variable etatCycle)
-//    FERMEE           repos, on attend une commande
-//    OUVERTURE        le servo monte
-//    ATTENTE_PASSAGE  barriere ouverte pour la voiture autorisee, on surveille IR1 et IR2
-//    FERMETURE        le servo descend, on surveille encore les capteurs
-//    OUVERTE          rouverte apres une detection pendant la fermeture, on attend la voie libre
-//    DEFAUT           anomalie : plus d'ouverture, il faut une commande FERMER voie libre
-//
-//  Limites (a expliquer dans le compte rendu)
-//    - Deux vehicules pare-chocs contre pare-chocs : IR1 n'est jamais libere entre
-//      les deux, on ne peut pas les distinguer d'un seul vehicule long.
-//    - IR1=1 et IR2=1 ne prouve pas un petit train : on le signale (DOUBLE_PRESENCE)
-//      mais on n'accuse pas.
-//    - Entre les deux capteurs il y a une zone que personne ne voit : un vehicule
-//      arrete exactement la n'est pas detecte.
-//    - En vrai il faudrait une boucle inductive, un rideau de faisceaux ou une camera.
-// =====================================================================================
 
 // Signale un evenement ou un defaut : {"status":"ONLINE","fault":"...","request_id":"..."}
 void envoyerEvenement(String nom) {
@@ -394,6 +352,29 @@ void reception(char* topic, byte* payload, unsigned int length) {
     envoyerEtat(requestId);
     return;
   }
+  #if EXIGER_SIGNATURE
+  // 4 bis) La commande vient-elle bien du service des droits ?
+  String signatureRecue = doc["sig"] | "";
+  String signatureAttendue = calculerSignature(requestId, action, userId, issuedAt);
+
+  if (signatureRecue == "" || signatureAttendue == "" || !signaturesEgales(signatureRecue, signatureAttendue)) {
+    envoyerAck(requestId, "REFUS", "SIGNATURE_INVALIDE");
+    return;
+  }
+
+  // 4 ter) Est-elle recente ? Une commande signee mais ancienne peut etre un rejeu.
+  time_t heureActuelle = time(nullptr);
+  time_t heureEmission = lireDateISO(issuedAt);
+
+  if (heureActuelle < 1700000000) {
+    envoyerAck(requestId, "REFUS", "HORLOGE_NON_REGLEE");
+    return;
+  }
+  if (heureEmission == 0 || labs((long)(heureActuelle - heureEmission)) > AGE_MAX_S) {
+    envoyerAck(requestId, "REFUS", "COMMANDE_EXPIREE");
+    return;
+  }
+#endif
 
   // 5) On lit les capteurs une seule fois, AVANT de repondre
   bool voitureIn  = presenceVoitureIn();
@@ -494,6 +475,78 @@ void connexionMQTT() {
   }
 }
 
+/*
+    Partie chiffrement et signature HMAC-SHA256, pour verifier que la commande vient bien du serveur.
+*/
+
+// Transforme "a1b2..." en octets. Renvoie false si le texte n'a pas la bonne taille.
+bool hexVersOctets(const char* hex, unsigned char* sortie, size_t taille) {
+  if (strlen(hex) != taille * 2) {
+    return false;
+  }
+  for (size_t i = 0; i < taille; i++) {
+    unsigned int valeur;
+    if (sscanf(hex + 2 * i, "%2x", &valeur) != 1) {
+      return false;
+    }
+    sortie[i] = (unsigned char)valeur;
+  }
+  return true;
+}
+
+// Refait le calcul du service des droits : HMAC-SHA256 des quatre champs
+// separes par une barre verticale. Renvoie "" en cas de probleme.
+String calculerSignature(String requestId, String action, String userId, String issuedAt) {
+  String texte = requestId + "|" + action + "|" + userId + "|" + issuedAt;
+
+  unsigned char cle[32];
+  if (!hexVersOctets(CLE_SIGNATURE, cle, 32)) {
+    return "";
+  }
+
+  unsigned char resultat[32];
+  const mbedtls_md_info_t* sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  if (mbedtls_md_hmac(sha256, cle, 32, (const unsigned char*)texte.c_str(), texte.length(), resultat) != 0) {
+    return "";
+  }
+
+  char hex[65];
+  for (int i = 0; i < 32; i++) {
+    sprintf(hex + 2 * i, "%02x", resultat[i]);
+  }
+  return String(hex);
+}
+
+// Compare deux signatures en regardant TOUS les caracteres, meme apres une difference.
+// Une comparaison qui s'arrete au premier ecart donnerait un indice par sa duree.
+bool signaturesEgales(String a, String b) {
+  if (a.length() != b.length()) {
+    return false;
+  }
+  unsigned char difference = 0;
+  for (unsigned int i = 0; i < a.length(); i++) {
+    difference |= a[i] ^ b[i];
+  }
+  return difference == 0;
+}
+
+// "2026-12-04T12:55:00Z" -> nombre de secondes depuis 1970 (UTC). 0 si le format est faux.
+time_t lireDateISO(String texte) {
+  int annee, mois, jour, heure, minute, seconde;
+  if (sscanf(texte.c_str(), "%d-%d-%dT%d:%d:%dZ", &annee, &mois, &jour, &heure, &minute, &seconde) != 6) {
+    return 0;
+  }
+  struct tm t = {};
+  t.tm_year = annee - 1900;
+  t.tm_mon = mois - 1;
+  t.tm_mday = jour;
+  t.tm_hour = heure;
+  t.tm_min = minute;
+  t.tm_sec = seconde;
+  return mktime(&t);   // l'ESP32 est en UTC par defaut
+}
+
+
 void setup() {
   Serial.begin(115200);
 
@@ -510,7 +563,7 @@ void setup() {
   Serial.print("Wi-Fi OK, IP : ");
   Serial.println(WiFi.localIP());
 
-#if UTILISER_TLS
+#if UTILISER_TLS || EXIGER_SIGNATURE
   // L'heure doit etre juste pour verifier les dates de validite du certificat
   configTime(0, 0, "pool.ntp.org");
   Serial.print("Synchronisation de l'heure");

@@ -286,6 +286,23 @@ label.case input {
 .message.erreur { color: #c0392b; }
 .message.info   { color: #5b6672; }
 
+/* ----- Journal des demandes (administrateur) ----- */
+.table-journal {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table-journal th,
+.table-journal td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #edf0f4;
+  text-align: left;
+  white-space: nowrap;        /* pas de mots coupes : le tableau defile si l'ecran est etroit */
+}
+.defilement {
+  overflow-x: auto;           /* sur telephone, le tableau defile au lieu de deborder */
+}
+
 /* ----- Ecran large : boutons sur une ligne ----- */
 @media (min-width: 700px) {
   .boutons {

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Indispensable pour que la page s'adapte a l'ecran d'un smartphone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkSystem G2 : Barrière</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- En-tete commun a toutes les pages : titre, utilisateur, menu -->
+  <header>
+    <div class="bandeau">
+      <h1>ParkSystem <span id="nom-groupe"></span></h1>
+      <div class="zone-utilisateur">
+        <span id="nom-utilisateur"></span>
+        <a href="connexion.html" id="lien-connexion" class="lien-entete">Se connecter</a>
+        <button type="button" id="bouton-deconnexion" class="lien-entete" hidden>Se déconnecter</button>
+      </div>
+    </div>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="index.html" class="actif" aria-current="page">Barrière</a>
+      <a href="historique.html">Historique</a>
+      <a href="journal.html" id="lien-journal" hidden>Journal des droits</a>
+      <a href="parametres.html">Paramètres</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- Liaison MQTT entre cette page et le broker -->
+    <p class="liaison">
+      <span id="connexion" class="pastille hors-ligne">Déconnecté</span>
+      <span class="discret">Broker : <strong id="info-broker"></strong></span>
+    </p>
+
+    <!-- 1) Retour d'etat : ce que l'ESP32 publie sur STATE -->
+    <section class="carte">
+      <h2>État de la barrière</h2>
+      <p id="etat" class="etat inconnu">INCONNU</p>
+      <p id="etat-heure" class="discret">Aucun état reçu pour l'instant</p>
+    </section>
+
+    <!-- 2) Schema de la voie vue de dessus : barriere, deux capteurs IR, voiture -->
+    <section class="carte">
+      <h2>Schéma de la voie</h2>
+
+      <svg id="schema" class="schema" viewBox="0 0 520 230" role="img" aria-labelledby="situation">
+
+        <!-- La route, avec le sens de circulation -->
+        <rect class="route" x="0" y="70" width="520" height="80"/>
+        <line class="ligne-route" x1="0" y1="110" x2="520" y2="110"/>
+        <text class="texte-schema" x="10" y="64">Entrée</text>
+        <text class="texte-schema" x="510" y="64" text-anchor="end">Sortie →</text>
+
+        <!-- Capteur IR d'entree : emetteur en haut, recepteur en bas, faisceau entre les deux -->
+        <g id="capteur-entree" class="capteur inconnu">
+          <line class="faisceau" x1="120" y1="64" x2="120" y2="156"/>
+          <rect class="boitier" x="112" y="50" width="16" height="14" rx="2"/>
+          <rect class="boitier" x="112" y="156" width="16" height="14" rx="2"/>
+          <text class="texte-schema" x="120" y="40" text-anchor="middle">IR entrée</text>
+          <text id="texte-entree" class="texte-capteur" x="120" y="190" text-anchor="middle">inconnu</text>
+        </g>
+
+        <!-- Capteur IR de sortie -->
+        <g id="capteur-sortie" class="capteur inconnu">
+          <line class="faisceau" x1="400" y1="64" x2="400" y2="156"/>
+          <rect class="boitier" x="392" y="50" width="16" height="14" rx="2"/>
+          <rect class="boitier" x="392" y="156" width="16" height="14" rx="2"/>
+          <text class="texte-schema" x="400" y="40" text-anchor="middle">IR sortie</text>
+          <text id="texte-sortie" class="texte-capteur" x="400" y="190" text-anchor="middle">inconnu</text>
+        </g>
+
+        <!-- La voiture : cachee tant qu'aucun faisceau n'est coupe.
+             Elle est dessinee autour de x = 0 puis deplacee par app.js -->
+        <g id="voiture" class="voiture cachee">
+          <rect class="carrosserie" x="-46" y="88" width="92" height="44" rx="10"/>
+          <rect class="vitre" x="8" y="94" width="18" height="32" rx="4"/>
+          <rect class="vitre" x="-30" y="94" width="12" height="32" rx="4"/>
+        </g>
+
+        <!-- La barriere : le bras tourne autour du pied quand elle s'ouvre -->
+        <rect id="bras" class="bras" x="255" y="62" width="10" height="98" rx="3"/>
+        <circle class="pied" cx="260" cy="160" r="10"/>
+        <text class="texte-schema" x="260" y="190" text-anchor="middle">Barrière</text>
+
+      </svg>
+
+      <!-- La meme information en toutes lettres, pour ne pas dependre du dessin -->
+      <p id="situation" class="situation">En attente des capteurs…</p>
+      <p id="passage" class="discret"></p>
+    </section>
+
+    <!-- 3) Les deux commandes et l'accuse de reception de la derniere -->
+    <section class="carte">
+      <h2>Commande</h2>
+      <div class="boutons">
+        <button id="ouvrir" class="principal" disabled>Ouvrir</button>
+        <button id="fermer" disabled>Fermer</button>
+      </div>
+
+      <h3>Accusé de réception</h3>
+      <p id="ack" class="ack">Aucune commande envoyée</p>
+    </section>
+
+  </main>
+
+  <script src="mqtt.min.js"></script>
+  <script src="config.js"></script>
+  <script src="session.js"></script>
+  <script src="barriere.js"></script>
+</body>
+</html>
